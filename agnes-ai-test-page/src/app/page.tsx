@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import styles from "./page.module.css";
 
@@ -201,6 +202,9 @@ export default function Home() {
       </section>
 
       <section className={styles.workspace}>
+        <Link className={styles.historyLink} href="/history">
+          生成历史
+        </Link>
         <Panel
           title="对话"
           description="/v1/chat/completions"

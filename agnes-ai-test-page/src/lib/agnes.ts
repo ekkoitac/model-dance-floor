@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 
 export const AGNES_BASE_URL =
-  process.env.AGNES_BASE_URL ?? "https://apihub.agnes-ai.com/v1";
+  process.env.AGNES_BASE_URL?.replace(/\/+$/, "") ??
+  "https://apihub.agnes-ai.com/v1";
 
 export const AGNES_MODELS = {
   chat: "agnes-2.0-flash",
@@ -14,8 +15,18 @@ export const VIDEO_FRAME_OPTIONS = [81, 121, 161, 241] as const;
 
 export class AgnesConfigError extends Error {
   constructor() {
-    super("缺少 AGNES_API_KEY。请在 .env.local 中配置 Agnes API Key。");
+    super("缺少 AGNES_API_KEY。请在 .env 中配置 Agnes API Key。");
     this.name = "AgnesConfigError";
+  }
+}
+
+export class AgnesApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status = 502,
+  ) {
+    super(message);
+    this.name = "AgnesApiError";
   }
 }
 
@@ -44,7 +55,8 @@ export async function agnesFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(`${AGNES_BASE_URL}${path}`, {
+  const url = `${AGNES_BASE_URL}${path}`;
+  const requestInit: RequestInit = {
     ...init,
     headers: {
       Authorization: `Bearer ${getAgnesApiKey()}`,
@@ -52,12 +64,19 @@ export async function agnesFetch<T>(
       ...init.headers,
     },
     cache: "no-store",
-  });
+  };
 
+  const response = await fetchWithRetry(url, requestInit);
   const payload = await readJsonSafely(response);
 
   if (!response.ok) {
-    throw new Error(extractAgnesError(payload, response.status));
+    throw new AgnesApiError(
+      `Agnes API 返回 HTTP ${response.status}：${extractAgnesError(
+        payload,
+        response.status,
+      )}`,
+      response.status >= 400 && response.status < 500 ? response.status : 502,
+    );
   }
 
   return payload as T;
@@ -67,6 +86,13 @@ export function toRouteError(error: unknown) {
   if (error instanceof AgnesConfigError) {
     return {
       status: 500,
+      body: { error: error.message },
+    };
+  }
+
+  if (error instanceof AgnesApiError) {
+    return {
+      status: error.status,
       body: { error: error.message },
     };
   }
@@ -82,6 +108,34 @@ export function toRouteError(error: unknown) {
     status: 500,
     body: { error: "请求 Agnes API 时发生未知错误。" },
   };
+}
+
+async function fetchWithRetry(url: string, init: RequestInit) {
+  const maxAttempts = 3;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await fetch(url, init);
+    } catch (error) {
+      if (attempt === maxAttempts) {
+        throw new AgnesApiError(
+          `Agnes API 网络请求失败（${init.method ?? "GET"} ${url}）：${formatFetchError(
+            error,
+          )}`,
+        );
+      }
+
+      await delay(350 * attempt);
+    }
+  }
+
+  throw new AgnesApiError("Agnes API 网络请求失败。");
+}
+
+function delay(ms: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }
 
 async function readJsonSafely(response: Response) {
@@ -120,6 +174,30 @@ function extractAgnesError(payload: unknown, status: number) {
   }
 
   return `Agnes API 返回 HTTP ${status}。`;
+}
+
+function formatFetchError(error: unknown) {
+  if (!(error instanceof Error)) {
+    return "fetch failed";
+  }
+
+  const parts = [error.message];
+  const cause = error.cause;
+
+  if (isRecord(cause)) {
+    const code = cause.code;
+    const message = cause.message;
+
+    if (typeof code === "string") {
+      parts.push(code);
+    }
+
+    if (typeof message === "string" && message !== error.message) {
+      parts.push(message);
+    }
+  }
+
+  return parts.filter(Boolean).join("；");
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
