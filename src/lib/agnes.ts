@@ -3,6 +3,7 @@ import OpenAI from "openai";
 export const AGNES_BASE_URL =
   process.env.AGNES_BASE_URL?.replace(/\/+$/, "") ??
   "https://apihub.agnes-ai.com/v1";
+export const AGNES_API_ORIGIN = new URL(AGNES_BASE_URL).origin;
 
 export const AGNES_MODELS = {
   chat: "agnes-2.0-flash",
@@ -55,7 +56,7 @@ export async function agnesFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const url = `${AGNES_BASE_URL}${path}`;
+  const url = toAgnesUrl(path);
   const requestInit: RequestInit = {
     ...init,
     headers: {
@@ -111,7 +112,8 @@ export function toRouteError(error: unknown) {
 }
 
 async function fetchWithRetry(url: string, init: RequestInit) {
-  const maxAttempts = 3;
+  const method = init.method ?? "GET";
+  const maxAttempts = method === "GET" ? 5 : 3;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
@@ -119,17 +121,32 @@ async function fetchWithRetry(url: string, init: RequestInit) {
     } catch (error) {
       if (attempt === maxAttempts) {
         throw new AgnesApiError(
-          `Agnes API 网络请求失败（${init.method ?? "GET"} ${url}）：${formatFetchError(
+          `Agnes API 网络请求失败（${method} ${url}）：${formatFetchError(
             error,
           )}`,
+          503,
         );
       }
 
-      await delay(350 * attempt);
+      await delay(500 * 2 ** (attempt - 1));
     }
   }
 
   throw new AgnesApiError("Agnes API 网络请求失败。");
+}
+
+function toAgnesUrl(path: string) {
+  if (/^https?:\/\//i.test(path)) {
+    return path;
+  }
+
+  if (path.startsWith("/agnesapi") || path.startsWith("/v1/")) {
+    return `${AGNES_API_ORIGIN}${path}`;
+  }
+
+  return path.startsWith("/")
+    ? `${AGNES_BASE_URL}${path}`
+    : `${AGNES_BASE_URL}/${path}`;
 }
 
 function delay(ms: number) {

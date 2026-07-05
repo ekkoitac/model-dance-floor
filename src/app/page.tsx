@@ -36,8 +36,14 @@ type ReferenceImage = {
   size: number;
 };
 
+type VideoReferenceImage = ReferenceImage & {
+  id: string;
+};
+
 type VideoSubmitResult = {
   id: string;
+  task_id?: string;
+  video_id?: string;
   model?: string;
   status?: string;
 };
@@ -70,6 +76,7 @@ export default function Home() {
   const [videoHeight, setVideoHeight] = useState(768);
   const [numFrames, setNumFrames] = useState(121);
   const [frameRate, setFrameRate] = useState(24);
+  const [videoReferences, setVideoReferences] = useState<VideoReferenceImage[]>([]);
   const [videoState, setVideoState] = useState<LoadState>("idle");
   const [videoTask, setVideoTask] = useState<VideoSubmitResult | null>(null);
   const [videoResult, setVideoResult] = useState<VideoPollResult | null>(null);
@@ -83,7 +90,13 @@ export default function Home() {
       ? `data:image/png;base64,${imageResult.b64Json}`
       : "";
   const videoSource =
-    videoResult?.video_url ?? videoResult?.videoUrl ?? videoResult?.url ?? "";
+    videoResult?.video_url ??
+    videoResult?.videoUrl ??
+    videoResult?.url ??
+    (typeof videoResult?.remixed_from_video_id === "string"
+      ? videoResult.remixed_from_video_id
+      : "");
+  const videoReferenceUrls = videoReferences.map((reference) => reference.dataUrl);
 
   async function handleChatSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -209,6 +222,7 @@ export default function Home() {
         height: videoHeight,
         numFrames,
         frameRate,
+        imageUrls: videoReferenceUrls,
       });
       setVideoTask(data);
       setVideoResult(data);
@@ -216,6 +230,51 @@ export default function Home() {
       setVideoError(toDisplayError(error));
       setVideoState("error");
     }
+  }
+
+  async function handleVideoReferencePaste(event: ClipboardEvent<HTMLFormElement>) {
+    const imageItems = Array.from(event.clipboardData.items).filter(
+      (item) => item.kind === "file" && item.type.startsWith("image/"),
+    );
+
+    if (!imageItems.length) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const files = imageItems
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => Boolean(file));
+
+    if (!files.length) {
+      setVideoError("无法读取剪贴板图片。");
+      return;
+    }
+
+    try {
+      const references = await Promise.all(
+        files.map((file, index) =>
+          readReferenceImageFromFile(file, `粘贴的视频参考图 ${index + 1}`),
+        ),
+      );
+      setVideoReferences((current) => [
+        ...current,
+        ...references.map((reference) => ({
+          ...reference,
+          id: createReferenceId(reference),
+        })),
+      ]);
+      setVideoError("");
+    } catch (error) {
+      setVideoError(toDisplayError(error));
+    }
+  }
+
+  function removeVideoReference(removeId: string) {
+    setVideoReferences((current) =>
+      current.filter((reference) => reference.id !== removeId),
+    );
   }
 
   useEffect(() => {
@@ -240,10 +299,16 @@ export default function Home() {
         const data = (await response.json()) as VideoPollResult;
 
         if (!response.ok) {
+          if (isTransientPollStatus(response.status)) {
+            setVideoError(`${readApiError(data)} 将继续重试。`);
+            return;
+          }
+
           throw new Error(readApiError(data));
         }
 
         setVideoResult(data);
+        setVideoError("");
 
         const status = data.status?.toLowerCase();
         if (status && terminalStatuses.has(status)) {
@@ -406,7 +471,11 @@ export default function Home() {
           state={videoState}
           error={videoError}
         >
-          <form className={styles.form} onSubmit={handleVideoSubmit}>
+          <form
+            className={styles.form}
+            onPaste={handleVideoReferencePaste}
+            onSubmit={handleVideoSubmit}
+          >
             <label>
               Prompt
               <textarea
@@ -415,6 +484,35 @@ export default function Home() {
                 rows={4}
               />
             </label>
+            <div
+              className={styles.pasteTarget}
+              role="textbox"
+              tabIndex={0}
+              aria-label="视频参考图"
+            >
+              粘贴图片添加参考图
+            </div>
+            {videoReferences.length ? (
+              <div className={styles.referenceList}>
+                {videoReferences.map((reference, index) => (
+                  <div className={styles.referencePreview} key={reference.id}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={reference.dataUrl} alt={`视频参考图 ${index + 1}`} />
+                    <div>
+                      <strong>{reference.name}</strong>
+                      <span>{formatFileSize(reference.size)}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeVideoReference(reference.id)}
+                      disabled={videoState === "loading"}
+                    >
+                      移除
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             <div className={styles.fieldGrid}>
               <label>
                 宽
@@ -469,8 +567,13 @@ export default function Home() {
           {videoTask ? (
             <ResultBlock label={videoTask.model ?? "agnes-video-v2.0"}>
               <p>
-                任务 ID：<code>{videoTask.id}</code>
+                轮询 ID：<code>{videoTask.id}</code>
               </p>
+              {videoTask.task_id && videoTask.task_id !== videoTask.id ? (
+                <p>
+                  任务 ID：<code>{videoTask.task_id}</code>
+                </p>
+              ) : null}
               <p>
                 状态：<strong>{videoResult?.status ?? videoTask.status ?? "submitted"}</strong>
               </p>
@@ -550,6 +653,22 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   return data;
 }
 
+async function readReferenceImageFromFile(file: File, fallbackName = "参考图") {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("请添加图片文件。");
+  }
+
+  if (file.size > maxReferenceImageBytes) {
+    throw new Error("参考图不能超过 10MB。");
+  }
+
+  return {
+    dataUrl: await readFileAsDataUrl(file),
+    name: file.name || fallbackName,
+    size: file.size,
+  };
+}
+
 function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -583,8 +702,18 @@ function formatFileSize(bytes: number) {
   return `${(kib / 1024).toFixed(1)} MB`;
 }
 
+function createReferenceId(reference: ReferenceImage) {
+  return `${reference.name}-${reference.size}-${Date.now()}-${Math.random()
+    .toString(36)
+    .slice(2)}`;
+}
+
 function readApiError(data: { error?: string }) {
   return data.error || "请求失败，请查看服务端日志。";
+}
+
+function isTransientPollStatus(status: number) {
+  return status === 502 || status === 503 || status === 504;
 }
 
 function toDisplayError(error: unknown) {

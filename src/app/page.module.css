@@ -210,6 +210,29 @@
   background: #8ca7a4;
 }
 
+.pasteTarget {
+  min-height: 78px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed #9fb0c0;
+  border-radius: 7px;
+  background: #f9fbfc;
+  color: #43505d;
+  font-size: 0.9rem;
+  font-weight: 800;
+  outline: none;
+}
+
+.pasteTarget:focus {
+  border-color: #1d706c;
+  box-shadow: 0 0 0 3px rgba(29, 112, 108, 0.14);
+}
+
+.referenceList {
+  display: grid;
+  gap: 10px;
+}
+
 .referencePreview {
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr) auto;

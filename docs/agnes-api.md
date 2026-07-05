@@ -139,7 +139,7 @@ GET https://apihub.agnes-ai.com/agnesapi?video_id=<VIDEO_ID>
 GET https://apihub.agnes-ai.com/v1/videos/{task_id}
 ```
 
-The official docs recommend retrieving results by `video_id`. This app currently polls the legacy-compatible `/v1/videos/{task_id}` endpoint through `GET /api/video/:id`.
+The official docs recommend retrieving results by `video_id`. This app polls `GET /agnesapi?video_id=<VIDEO_ID>&model_name=agnes-video-v2.0` when the local ID starts with `video_`, and keeps `/v1/videos/{task_id}` as a legacy-compatible fallback for older `task_` IDs.
 
 Create task parameters:
 
@@ -147,7 +147,7 @@ Create task parameters:
 | --- | --- | --- | --- |
 | `model` | string | Yes | Use `agnes-video-v2.0`. |
 | `prompt` | string | Yes | Text description of the video. |
-| `image` | string or array | No | For image-to-video. |
+| `image` | string | No | Public image URL for single-image image-to-video. |
 | `mode` | string | No | Example: `ti2vid` or `keyframes`. |
 | `height` | integer | No | Default in this app: `768`. |
 | `width` | integer | No | Default in this app: `1152`. |
@@ -156,6 +156,12 @@ Create task parameters:
 | `negative_prompt` | string | No | Content to avoid. |
 | `extra_body.image` | array | No | Multi-image or keyframe inputs. |
 | `extra_body.mode` | string | No | Example: `keyframes`. |
+
+Video reference image notes:
+
+- Single reference image requests should send a top-level `image` URL.
+- Multi-image requests should send the image URL array under `extra_body.image`.
+- The official docs require publicly accessible image URLs for image-to-video, multi-image video, and keyframe workflows.
 
 Common frame settings:
 
@@ -190,5 +196,5 @@ The create response can include both `task_id` and `video_id`. Terminal statuses
 | --- | --- | --- |
 | `/api/chat` | `POST` | `{ "prompt": "..." }` |
 | `/api/image` | `POST` | `{ "prompt": "...", "size": "1024x1024", "imageUrls": ["..."] }` |
-| `/api/video` | `POST` | `{ "prompt": "...", "width": 1152, "height": 768, "numFrames": 121, "frameRate": 24 }` |
-| `/api/video/:id` | `GET` | Polls a video task by ID. |
+| `/api/video` | `POST` | `{ "prompt": "...", "width": 1152, "height": 768, "numFrames": 121, "frameRate": 24, "imageUrls": ["https://example.com/input.png"] }` |
+| `/api/video/:id` | `GET` | Polls by recommended `video_id` when available, or legacy `task_id` for older tasks. |

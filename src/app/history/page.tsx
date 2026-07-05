@@ -209,7 +209,8 @@ function readVideoSource(value: unknown) {
   return (
     readString(getRecordValue(value, "video_url")) ||
     readString(getRecordValue(value, "videoUrl")) ||
-    readString(getRecordValue(value, "url"))
+    readString(getRecordValue(value, "url")) ||
+    readString(getRecordValue(value, "remixed_from_video_id"))
   );
 }
 

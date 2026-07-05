@@ -27,9 +27,7 @@ export async function GET(
       return Response.json({ error: "缂哄皯瑙嗛浠诲姟 ID銆?" }, { status: 400 });
     }
 
-    const result = await agnesFetch<VideoPollResponse>(
-      `/videos/${encodeURIComponent(taskId)}`,
-    );
+    const result = await agnesFetch<VideoPollResponse>(toVideoResultPath(taskId));
     const status = toHistoryStatus(result.status) ?? "polled";
 
     await updateVideoGenerationHistorySafely({
@@ -63,6 +61,19 @@ export async function GET(
 
     return Response.json(routeError.body, { status: routeError.status });
   }
+}
+
+function toVideoResultPath(id: string) {
+  if (id.startsWith("video_")) {
+    const params = new URLSearchParams({
+      video_id: id,
+      model_name: AGNES_MODELS.video,
+    });
+
+    return `/agnesapi?${params.toString()}`;
+  }
+
+  return `/videos/${encodeURIComponent(id)}`;
 }
 
 function toHistoryStatus(status: unknown): HistoryStatus | null {
