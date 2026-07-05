@@ -2,6 +2,44 @@
   "version": 1,
   "records": [
     {
+      "id": "f9f4c29d-8edf-4e19-ab7c-fa34bf7d4403",
+      "kind": "image",
+      "model": "agnes-image-2.0-flash",
+      "status": "success",
+      "createdAt": "2026-07-05T11:33:26.630Z",
+      "updatedAt": "2026-07-05T11:33:26.630Z",
+      "events": [
+        {
+          "id": "ce6e04d7-780b-4571-9fda-3a646351946b",
+          "createdAt": "2026-07-05T11:33:26.630Z",
+          "algorithm": "aes-256-gcm+rsa-oaep-sha256",
+          "encryptedKey": "rn0o2J4OYQk/b4YuZywUEZirINGEMcaTM9ziOktk+gQxeX3XoNZYzx4RHVaqWgQQrSEKjVgNxedIhFK7XlKO8iyCP0WT+VlnbtfVbP+l6BHFUT4OnFdKYQifEALVSWjWxvODozrzUfIJR9CwLO4DoLC0GD4MmD107AVLc+f+ob2It59SSla44wRaYyGLpie3RnZhxPxWqUd/VsrMxrwhsBRWj788vhftq63o6YnwNGRVd9KZkSQEqEU9cpFqtFr6X0RffL8cIjMcJSxCmhAlcyFlx2jPV2KBGDE2Dx8L2VoAm+aG8mFOC+96rxoVpkvIAJmGWJWWPvm6fdfM4WUmQ0F6dnxIxL7KJp52ZB3wcapRtrcd+OO8tgJWsH/LYhO3jorJMhjR1PmQgb3OpDG6vCQlJjF21hXAyUY5hKSlWHYjb4WNfSmksMv62D8lUSHEXGoA1oIFDr2u0f8N7pygrR7qGEK6KulODm2Rqj6gb1QMhj80MCzE/rN8c5AvdDeJLG0GQg8fRZni6I6/sWNHMZpZAR7Jx05DX76qnnWTRREcOV7laU9UqeZe1krQaNx5gfEBlNWODF0PELr/C+Caw/HMqm99WJ66GQct6WbL/JodjyaL6oQ14NsSLGAlEc8Gam1M0LDwohEWBvDPmijJBVAiF5SUlyQPlLd2lQglqGE=",
+          "iv": "u0O81DZLl1/011IK",
+          "authTag": "p6vcypJERZjyYNJtAOBHvw==",
+          "ciphertext": "HT+SuaeVRe5DJV7eh4jg3G27EZfkjxKdqsvSUQukMpKz0ld1Ea9iD2G4kk7kMQXdV9lOQRofMH0f2E41fToyImw8AN+hBd2yUDq5oXr/9Om8YjXqBdNc8h9xt9GOR/oP3dk6CdNFutiKtGXaY7ecvDJwwZ0erwxyBiFlMBu+/Kf66SBAYUZ9MgK84XNnN/BkOThaRsDkJAPbLHkQJn6ZJeEsmXU9GGuqmT+H5JkVc7l3SjbZDHrur5sGC4OB3KBpQNuslvaGAdK3GbJ3pLhTLy7oLe+LXm2OH/5Sd4VQWXh4BPdbR80TbJGkC2ch2nZHIWiphyJEuU9RTFaphZROscXyxLAmJvFruO9bJb0kbUnxDkKXT/DXxDQf2JYOyhnHeRB8HDTQkpSmcEywNuGSRLJfImlmg4Tbh8MadUTTEu6Q3jNyk962fLWeAhEIUe+nOZdX/JzwXYSp/+LTULpmognUSVhMKxN5alSYmqNbUdhxsBdJPQgFhLXBmxkIUKnUyCcEUXyCQ/i67XlfA6lH7+Kwv5EaE0Ya88fi9jsjRE/+1NDbkOO/86xv9fkXFbYzekSq0Fse+AmtQr76N4QjH2pud3HI4uvtSwEjZx2X0u1e8n/eupU="
+        }
+      ]
+    },
+    {
+      "id": "b3ab4b31-dbba-4519-abc5-17f2cb3fd7fd",
+      "kind": "image",
+      "model": "agnes-image-2.0-flash",
+      "status": "success",
+      "createdAt": "2026-07-05T10:26:21.225Z",
+      "updatedAt": "2026-07-05T10:26:21.225Z",
+      "events": [
+        {
+          "id": "1d05b954-1a11-43a7-9444-da6aa269ea5d",
+          "createdAt": "2026-07-05T10:26:21.225Z",
+          "algorithm": "aes-256-gcm+rsa-oaep-sha256",
+          "encryptedKey": "pHRZaKqM+NzhlV0DizNNv3Pstn8Z7Q4r+oALradYCC1DXoHQq4vgmjqmZe+ij/PsU7U0xbWAW9RtPtgratjmySaf+U5JqccLNoMYSqlEhxbNdGfNiRhaRwxRu+mc0A6VoSDcUxothY0Im8DDZJc0u2sDpxWMATwUiHi7NrOtoHgOgKN/oP2XtArgdPnkQrzqQ+R6rijbMJgYk4JCsWenQ0rbzJ7o4qCyNj6Zh8ZQrDRWnJTp9eIZWeFVXRoDENfp/95Z1sPMqJH8DJNQP3kDhLXHPG15Q9YHOinR+Rfd9LOhZKIft2HGuwO2cQM4Ca6UE9bTqm7hJNrA5sVc3cZQZUI423fZOnXN6MbiI4a1F1YahST7uEwdfeHTnkw2uRot+isLJBAeB/QKYcy6Fq3E3Ol4JIK4/7kZmLgJdsGqsXzEFvWsj7Gfolah2en5S0sNuN4sTmmEz3LorFRkxH94QY47UET5PUL3BAvnUfxXndfFWOinYyTo09kA5uFGs9pRDT0VR1ENqh8af3p+unP25aR5vFgdLQ3pg+hRcFdeVeGvDJRNAvpmzhoiv1VgXxsZDdhwGraHYbElLjpuWsocEkf6eRRm7edeaF45jz1wouKlf0sZusypqYTKKyCTrfyKWchQW9tO5sMHyREkV63rbMNZQEqMF8v7p6Oul5RjkLo=",
+          "iv": "8uBruFL4I4ZvYUol",
+          "authTag": "iuYXs41YAPdkpTGmoCxxlg==",
+          "ciphertext": "+GETbYy3PWh0gSGYk8ODl74uKRPI1fVzG5nghKYUZlHOL8VUeuJhlw4Mvn/gU+SNQHzUB8DUPzl06QVpxwRO6YutyJ7c3WgFOu8hRIrZl56ciTX1GylcfIBDcxS/MxzDlFo24ZSIZKDNgMVUlaAbIvh10rK3UyeEqZue5mqDEFJRomeXt2sz94E7mlzGtaB0OkAClJVZ0rWaGRQTAv5oGlouhbMj52TK/4R5ERbf81ZyjVD9lADLOFxbhDO432q+bprzzKZj+7t1m/uAkHZt34h8VAiXRSTuL0c+0+TIDTsTrXCzjkFa17bpCG0UjDyC4+OEopG1zVkkFsO5TfZZkJhdbWVkvXqFxTwd+NuJs19kpTFYEOpl734aSmt+eNcHWAYoBMiq94SIjK4AGqmfzzSzvbm7EnFEEPznUciqCxGPLsvC2ZheMOjPz7eoybNo75ky2RpHAGJufCZi0EKAG4EroxR95t5193HdN+75MTGRpb/Cd9fkypwC8UMKFh36mvMjCfdi693Zp/lCIeROCmaQFYUsfDM1jhQGm8biXMdaUswtJ/8GVGJJvoopLSzL64VMasqiAQOB"
+        }
+      ]
+    },
+    {
       "id": "2182f156-0d68-4085-862b-93eac64b9a3d",
       "kind": "chat",
       "model": "agnes-2.0-flash",

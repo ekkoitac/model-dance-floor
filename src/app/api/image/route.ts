@@ -29,6 +29,7 @@ export async function POST(request: Request) {
           .filter(Boolean)
       : [];
     model = imageUrls.length ? AGNES_MODELS.imageEdit : AGNES_MODELS.imageText;
+    const imageInputs = describeImageInputs(imageUrls);
 
     if (!prompt) {
       await recordGenerationHistorySafely({
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
         payload: {
           prompt,
           size,
-          imageUrls,
+          imageInputs,
           error: "Missing image prompt.",
         },
       });
@@ -46,15 +47,22 @@ export async function POST(request: Request) {
     }
 
     const client = getAgnesClient();
+    const extraBody: {
+      response_format: "url";
+      image?: string[];
+    } = {
+      response_format: "url",
+    };
+
+    if (imageUrls.length) {
+      extraBody.image = imageUrls;
+    }
+
     const response = await client.images.generate({
       model,
       prompt,
       size,
-      ...(imageUrls.length
-        ? {
-            image: imageUrls,
-          }
-        : {}),
+      extra_body: extraBody,
     } as never);
 
     const firstImage = response.data?.[0] ?? null;
@@ -72,7 +80,7 @@ export async function POST(request: Request) {
       payload: {
         prompt,
         size,
-        imageUrls,
+        imageInputs,
         result,
       },
     });
@@ -87,10 +95,36 @@ export async function POST(request: Request) {
       payload: {
         prompt,
         size,
-        imageUrls,
+        imageInputs: describeImageInputs(imageUrls),
         error: routeError.body.error,
       },
     });
     return Response.json(routeError.body, { status: routeError.status });
   }
+}
+
+function describeImageInputs(imageUrls: string[]) {
+  return imageUrls.map((input) => {
+    if (!input.startsWith("data:")) {
+      return {
+        type: "url",
+        url: input,
+      };
+    }
+
+    const [metadata, data = ""] = input.split(",", 2);
+    const mime = metadata.match(/^data:([^;,]+)/)?.[1] ?? "unknown";
+    const isBase64 = metadata.includes(";base64");
+
+    return {
+      type: "data-uri",
+      mime,
+      bytes: isBase64 ? estimateBase64ByteLength(data) : data.length,
+    };
+  });
+}
+
+function estimateBase64ByteLength(value: string) {
+  const padding = value.endsWith("==") ? 2 : value.endsWith("=") ? 1 : 0;
+  return Math.max(0, Math.floor((value.length * 3) / 4) - padding);
 }

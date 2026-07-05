@@ -76,12 +76,13 @@ Optional fields:
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| `image` | string[] | Input images for image-to-image. Public URLs or Data URI Base64. |
+| `extra_body.image` | string[] | Input images for image-to-image. Public URLs or Data URI Base64. |
 | `return_base64` | boolean | Base64 output for text-to-image. |
 | `extra_body.response_format` | string | Use `url` or `b64_json` when the upstream request shape supports it. |
 
 Notes from the official docs:
 
+- Put image-to-image inputs under `extra_body.image`, not top-level `image`.
 - Do not put `response_format` at the top level of the request body.
 - Do not pass `tags: ["img2img"]` for image-to-image requests.
 - Image generation can take several seconds to minutes; use a generous client timeout.
@@ -112,9 +113,12 @@ curl https://apihub.agnes-ai.com/v1/images/generations \
     "model": "agnes-image-2.0-flash",
     "prompt": "Transform the scene into a rainy cyberpunk night while preserving the composition",
     "size": "1024x768",
-    "image": [
-      "https://example.com/input-image.png"
-    ]
+    "extra_body": {
+      "image": [
+        "https://example.com/input-image.png"
+      ],
+      "response_format": "url"
+    }
   }'
 ```
 

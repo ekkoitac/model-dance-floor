@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  ClipboardEvent,
+  FormEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import styles from "./page.module.css";
 
 const imageSizes = ["1024x1024", "1024x768", "768x1024", "1536x1024"];
 const frameOptions = [81, 121, 161, 241];
 const terminalStatuses = new Set(["completed", "failed", "cancelled", "canceled"]);
+const maxReferenceImageBytes = 10 * 1024 * 1024;
 
 type LoadState = "idle" | "loading" | "success" | "error";
 
@@ -20,6 +28,12 @@ type ImageResult = {
   model: string;
   url: string | null;
   b64Json: string | null;
+};
+
+type ReferenceImage = {
+  dataUrl: string;
+  name: string;
+  size: number;
 };
 
 type VideoSubmitResult = {
@@ -46,6 +60,7 @@ export default function Home() {
 
   const [imagePrompt, setImagePrompt] = useState("一只橘猫坐在未来感工作台旁，电影光效");
   const [imageSize, setImageSize] = useState("1024x1024");
+  const [imageReference, setImageReference] = useState<ReferenceImage | null>(null);
   const [imageState, setImageState] = useState<LoadState>("idle");
   const [imageResult, setImageResult] = useState<ImageResult | null>(null);
   const [imageError, setImageError] = useState("");
@@ -59,6 +74,7 @@ export default function Home() {
   const [videoTask, setVideoTask] = useState<VideoSubmitResult | null>(null);
   const [videoResult, setVideoResult] = useState<VideoPollResult | null>(null);
   const [videoError, setVideoError] = useState("");
+  const imageReferenceInputRef = useRef<HTMLInputElement>(null);
   const pollCountRef = useRef(0);
 
   const imageSource = imageResult?.url
@@ -95,12 +111,86 @@ export default function Home() {
       const data = await postJson<ImageResult>("/api/image", {
         prompt: imagePrompt,
         size: imageSize,
+        imageUrls: imageReference ? [imageReference.dataUrl] : [],
       });
       setImageResult(data);
       setImageState("success");
     } catch (error) {
       setImageError(toDisplayError(error));
       setImageState("error");
+    }
+  }
+
+  async function handleReferenceImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+
+    if (!file) {
+      setImageReference(null);
+      return;
+    }
+
+    try {
+      await setReferenceImageFromFile(file);
+    } catch (error) {
+      setImageReference(null);
+      setImageError(toDisplayError(error));
+      event.target.value = "";
+    }
+  }
+
+  async function handleReferenceImagePaste(event: ClipboardEvent<HTMLFormElement>) {
+    const imageItem = Array.from(event.clipboardData.items).find(
+      (item) => item.kind === "file" && item.type.startsWith("image/"),
+    );
+
+    if (!imageItem) {
+      return;
+    }
+
+    event.preventDefault();
+    const file = imageItem.getAsFile();
+
+    if (!file) {
+      setImageReference(null);
+      setImageError("无法读取剪贴板图片。");
+      return;
+    }
+
+    try {
+      await setReferenceImageFromFile(file, "粘贴的参考图");
+    } catch (error) {
+      setImageReference(null);
+      setImageError(toDisplayError(error));
+    }
+  }
+
+  async function setReferenceImageFromFile(file: File, fallbackName = "参考图") {
+    if (!file.type.startsWith("image/")) {
+      throw new Error("请上传图片文件。");
+    }
+
+    if (file.size > maxReferenceImageBytes) {
+      throw new Error("参考图不能超过 10MB。");
+    }
+
+    const dataUrl = await readFileAsDataUrl(file);
+    setImageReference({
+      dataUrl,
+      name: file.name || fallbackName,
+      size: file.size,
+    });
+    setImageError("");
+
+    if (imageReferenceInputRef.current) {
+      imageReferenceInputRef.current.value = "";
+    }
+  }
+
+  function clearImageReference() {
+    setImageReference(null);
+
+    if (imageReferenceInputRef.current) {
+      imageReferenceInputRef.current.value = "";
     }
   }
 
@@ -237,7 +327,11 @@ export default function Home() {
           state={imageState}
           error={imageError}
         >
-          <form className={styles.form} onSubmit={handleImageSubmit}>
+          <form
+            className={styles.form}
+            onPaste={handleReferenceImagePaste}
+            onSubmit={handleImageSubmit}
+          >
             <label>
               Prompt
               <textarea
@@ -259,6 +353,32 @@ export default function Home() {
                 ))}
               </select>
             </label>
+            <label>
+              参考图
+              <input
+                ref={imageReferenceInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={handleReferenceImageChange}
+              />
+            </label>
+            {imageReference ? (
+              <div className={styles.referencePreview}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imageReference.dataUrl} alt={imageReference.name} />
+                <div>
+                  <strong>{imageReference.name}</strong>
+                  <span>{formatFileSize(imageReference.size)}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearImageReference}
+                  disabled={imageState === "loading"}
+                >
+                  移除
+                </button>
+              </div>
+            ) : null}
             <button type="submit" disabled={imageState === "loading"}>
               {imageState === "loading" ? "生成中..." : "生成图片"}
             </button>
@@ -428,6 +548,39 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   }
 
   return data;
+}
+
+function readFileAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.addEventListener("load", () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+        return;
+      }
+
+      reject(new Error("无法读取参考图。"));
+    });
+    reader.addEventListener("error", () => {
+      reject(new Error("无法读取参考图。"));
+    });
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatFileSize(bytes: number) {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+
+  const kib = bytes / 1024;
+
+  if (kib < 1024) {
+    return `${kib.toFixed(1)} KB`;
+  }
+
+  return `${(kib / 1024).toFixed(1)} MB`;
 }
 
 function readApiError(data: { error?: string }) {
