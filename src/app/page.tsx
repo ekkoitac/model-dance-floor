@@ -46,6 +46,7 @@ type VideoSubmitResult = {
   video_id?: string;
   model?: string;
   status?: string;
+  [key: string]: unknown;
 };
 
 type VideoPollResult = {
@@ -89,13 +90,7 @@ export default function Home() {
     : imageResult?.b64Json
       ? `data:image/png;base64,${imageResult.b64Json}`
       : "";
-  const videoSource =
-    videoResult?.video_url ??
-    videoResult?.videoUrl ??
-    videoResult?.url ??
-    (typeof videoResult?.remixed_from_video_id === "string"
-      ? videoResult.remixed_from_video_id
-      : "");
+  const videoSource = readVideoSource(videoResult) || readVideoSource(videoTask);
   const videoReferenceUrls = videoReferences.map((reference) => reference.dataUrl);
 
   async function handleChatSubmit(event: FormEvent<HTMLFormElement>) {
@@ -278,7 +273,11 @@ export default function Home() {
   }
 
   useEffect(() => {
-    if (!videoTask?.id || videoState === "success" || videoState === "error") {
+    if (
+      !videoTask?.id ||
+      videoState === "error" ||
+      (videoState === "success" && videoSource)
+    ) {
       return;
     }
 
@@ -312,6 +311,13 @@ export default function Home() {
 
         const status = data.status?.toLowerCase();
         if (status && terminalStatuses.has(status)) {
+          const hasVideoSource = Boolean(readVideoSource(data));
+
+          if (status === "completed" && !hasVideoSource) {
+            setVideoError("视频已完成，正在继续获取视频 URL。");
+            return;
+          }
+
           window.clearInterval(timer);
           setVideoState(status === "completed" ? "success" : "error");
 
@@ -327,7 +333,7 @@ export default function Home() {
     }, 10000);
 
     return () => window.clearInterval(timer);
-  }, [videoState, videoTask]);
+  }, [videoSource, videoState, videoTask]);
 
   return (
     <main className={styles.page}>
@@ -577,13 +583,31 @@ export default function Home() {
               <p>
                 状态：<strong>{videoResult?.status ?? videoTask.status ?? "submitted"}</strong>
               </p>
+              <div className={styles.videoViewer}>
+                <div className={styles.videoViewerHeader}>
+                  <h3>视频观看</h3>
+                  <span>{videoSource ? "可播放" : "等待视频 URL"}</span>
+                </div>
+                {videoSource ? (
+                  <video
+                    className={styles.generatedVideo}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    src={videoSource}
+                  >
+                    您的浏览器不支持视频播放。
+                  </video>
+                ) : (
+                  <div className={styles.videoPlaceholder}>
+                    视频生成完成后会在这里显示播放器。
+                  </div>
+                )}
+              </div>
               {videoSource ? (
-                <>
-                  <video className={styles.generatedVideo} src={videoSource} controls />
-                  <a className={styles.outputLink} href={videoSource} target="_blank">
-                    打开视频 URL
-                  </a>
-                </>
+                <a className={styles.outputLink} href={videoSource} target="_blank">
+                  打开视频 URL
+                </a>
               ) : null}
             </ResultBlock>
           ) : null}
@@ -706,6 +730,115 @@ function createReferenceId(reference: ReferenceImage) {
   return `${reference.name}-${reference.size}-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2)}`;
+}
+
+function readVideoSource(value: unknown): string {
+  if (typeof value === "string" && isPlayableVideoSource(value)) {
+    return value;
+  }
+
+  const directSource = readVideoSourceByKnownKeys(value);
+
+  if (directSource) {
+    return directSource;
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const source = readVideoSource(item);
+
+      if (source) {
+        return source;
+      }
+    }
+
+    return "";
+  }
+
+  if (!isRecord(value)) {
+    return "";
+  }
+
+  for (const nestedKey of [
+    "data",
+    "result",
+    "output",
+    "outputs",
+    "video",
+    "videos",
+    "file",
+    "files",
+    "metadata",
+  ]) {
+    const source = readVideoSource(value[nestedKey]);
+
+    if (source) {
+      return source;
+    }
+  }
+
+  for (const [key, nestedValue] of Object.entries(value)) {
+    if (
+      typeof nestedValue === "string" &&
+      isVideoUrlKey(key) &&
+      isPlayableVideoSource(nestedValue)
+    ) {
+      return nestedValue;
+    }
+  }
+
+  return "";
+}
+
+function readVideoSourceByKnownKeys(value: unknown) {
+  if (!isRecord(value)) {
+    return "";
+  }
+
+  for (const key of [
+    "video_url",
+    "videoUrl",
+    "url",
+    "output_url",
+    "outputUrl",
+    "download_url",
+    "downloadUrl",
+    "file_url",
+    "fileUrl",
+    "media_url",
+    "mediaUrl",
+    "play_url",
+    "playUrl",
+    "result_url",
+    "resultUrl",
+    "source",
+    "src",
+  ]) {
+    const source = value[key];
+
+    if (typeof source === "string" && isPlayableVideoSource(source)) {
+      return source;
+    }
+  }
+
+  return "";
+}
+
+function isVideoUrlKey(key: string) {
+  const normalized = key.toLowerCase();
+  return (
+    normalized.includes("url") ||
+    normalized.includes("source") ||
+    normalized === "src"
+  );
+}
+
+function isPlayableVideoSource(value: string) {
+  return /^(https?:\/\/|blob:|data:video\/)/i.test(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function readApiError(data: { error?: string }) {

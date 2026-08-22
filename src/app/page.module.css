@@ -328,6 +328,49 @@
   aspect-ratio: 3 / 2;
 }
 
+.videoViewer {
+  display: grid;
+  gap: 12px;
+  border: 1px solid #d6dde5;
+  border-radius: 7px;
+  background: #f9fbfc;
+  padding: 12px;
+}
+
+.videoViewerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.videoViewerHeader h3 {
+  color: #273441;
+  font-size: 0.95rem;
+  line-height: 1.2;
+}
+
+.videoViewerHeader span {
+  flex: 0 0 auto;
+  color: #667584;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.videoPlaceholder {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed #b8c4cf;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #667584;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  padding: 18px;
+}
+
 .outputLink {
   color: #1d706c;
   font-weight: 800;
