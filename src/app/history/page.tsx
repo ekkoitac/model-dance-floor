@@ -73,8 +73,14 @@ function HistoryRecordView({ record }: { record: DecryptedHistoryRecord }) {
   const latestPayload = getLatestPayload(record);
   const latestResult = getRecordValue(latestPayload, "result");
   const error = findLatestError(record);
-  const imageSource = readImageSource(latestResult);
-  const videoSource = readVideoSource(latestResult);
+  const imageSource =
+    record.kind === "image"
+      ? readImageSource(latestResult) || readImageSource(latestPayload)
+      : "";
+  const videoSource =
+    record.kind === "video"
+      ? readVideoSource(latestResult) || readVideoSource(latestPayload)
+      : "";
   const content = readString(getRecordValue(latestResult, "content"));
 
   return (
@@ -125,7 +131,7 @@ function HistoryRecordView({ record }: { record: DecryptedHistoryRecord }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className={styles.generatedImage} src={imageSource} alt={prompt || record.id} />
           {imageSource.startsWith("http") ? (
-            <a className={styles.outputLink} href={imageSource} target="_blank">
+            <a className={styles.outputLink} href={imageSource} target="_blank" rel="noreferrer">
               Open image URL
             </a>
           ) : null}
@@ -135,7 +141,7 @@ function HistoryRecordView({ record }: { record: DecryptedHistoryRecord }) {
         <section className={styles.historyDetail}>
           <h4>Video</h4>
           <video className={styles.generatedVideo} src={videoSource} controls />
-          <a className={styles.outputLink} href={videoSource} target="_blank">
+          <a className={styles.outputLink} href={videoSource} target="_blank" rel="noreferrer">
             Open video URL
           </a>
         </section>
@@ -194,24 +200,188 @@ function findLatestError(record: DecryptedHistoryRecord) {
   return "";
 }
 
-function readImageSource(value: unknown) {
-  const url = readString(getRecordValue(value, "url"));
-
-  if (url) {
-    return url;
+function readImageSource(value: unknown): string {
+  if (typeof value === "string" && isImageSource(value)) {
+    return value;
   }
 
-  const b64Json = readString(getRecordValue(value, "b64Json"));
-  return b64Json ? `data:image/png;base64,${b64Json}` : "";
+  const directSource = readImageSourceByKnownKeys(value);
+
+  if (directSource) {
+    return directSource;
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const source = readImageSource(item);
+
+      if (source) {
+        return source;
+      }
+    }
+
+    return "";
+  }
+
+  if (!isRecord(value)) {
+    return "";
+  }
+
+  for (const nestedKey of [
+    "data",
+    "result",
+    "output",
+    "outputs",
+    "image",
+    "images",
+    "file",
+    "files",
+    "metadata",
+  ]) {
+    const source = readImageSource(value[nestedKey]);
+
+    if (source) {
+      return source;
+    }
+  }
+
+  return "";
 }
 
-function readVideoSource(value: unknown) {
-  return (
-    readString(getRecordValue(value, "video_url")) ||
-    readString(getRecordValue(value, "videoUrl")) ||
-    readString(getRecordValue(value, "url")) ||
-    readString(getRecordValue(value, "remixed_from_video_id"))
-  );
+function readImageSourceByKnownKeys(value: unknown) {
+  if (!isRecord(value)) {
+    return "";
+  }
+
+  const b64Json =
+    readString(value.b64Json) ||
+    readString(value.b64_json) ||
+    readString(value.base64) ||
+    readString(value.image_base64);
+
+  if (b64Json) {
+    return b64Json.startsWith("data:image/")
+      ? b64Json
+      : `data:image/png;base64,${b64Json}`;
+  }
+
+  for (const key of [
+    "url",
+    "image_url",
+    "imageUrl",
+    "output_url",
+    "outputUrl",
+    "download_url",
+    "downloadUrl",
+    "file_url",
+    "fileUrl",
+    "media_url",
+    "mediaUrl",
+    "result_url",
+    "resultUrl",
+    "source",
+    "src",
+  ]) {
+    const source = value[key];
+
+    if (typeof source === "string" && isImageSource(source)) {
+      return source;
+    }
+  }
+
+  return "";
+}
+
+function readVideoSource(value: unknown): string {
+  if (typeof value === "string" && isPlayableVideoSource(value)) {
+    return value;
+  }
+
+  const directSource = readVideoSourceByKnownKeys(value);
+
+  if (directSource) {
+    return directSource;
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const source = readVideoSource(item);
+
+      if (source) {
+        return source;
+      }
+    }
+
+    return "";
+  }
+
+  if (!isRecord(value)) {
+    return "";
+  }
+
+  for (const nestedKey of [
+    "data",
+    "result",
+    "output",
+    "outputs",
+    "video",
+    "videos",
+    "file",
+    "files",
+    "metadata",
+  ]) {
+    const source = readVideoSource(value[nestedKey]);
+
+    if (source) {
+      return source;
+    }
+  }
+
+  for (const [key, nestedValue] of Object.entries(value)) {
+    if (
+      typeof nestedValue === "string" &&
+      isVideoUrlKey(key) &&
+      isPlayableVideoSource(nestedValue)
+    ) {
+      return nestedValue;
+    }
+  }
+
+  return "";
+}
+
+function readVideoSourceByKnownKeys(value: unknown) {
+  if (!isRecord(value)) {
+    return "";
+  }
+
+  for (const key of [
+    "video_url",
+    "videoUrl",
+    "url",
+    "output_url",
+    "outputUrl",
+    "download_url",
+    "downloadUrl",
+    "file_url",
+    "fileUrl",
+    "media_url",
+    "mediaUrl",
+    "play_url",
+    "playUrl",
+    "result_url",
+    "resultUrl",
+    "source",
+    "src",
+  ]) {
+    const source = value[key];
+
+    if (typeof source === "string" && isPlayableVideoSource(source)) {
+      return source;
+    }
+  }
+
+  return "";
 }
 
 function readString(value: unknown) {
@@ -222,6 +392,27 @@ function getRecordValue(value: unknown, key: string) {
   return typeof value === "object" && value !== null && key in value
     ? (value as Record<string, unknown>)[key]
     : undefined;
+}
+
+function isImageSource(value: string) {
+  return /^(https?:\/\/|blob:|data:image\/)/i.test(value);
+}
+
+function isVideoUrlKey(key: string) {
+  const normalized = key.toLowerCase();
+  return (
+    normalized.includes("url") ||
+    normalized.includes("source") ||
+    normalized === "src"
+  );
+}
+
+function isPlayableVideoSource(value: string) {
+  return /^(https?:\/\/|blob:|data:video\/)/i.test(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function toStatusState(status: string) {

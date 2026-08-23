@@ -125,7 +125,10 @@ export async function updateVideoGenerationHistory(input: HistoryWriteInput) {
       return;
     }
 
-    if (existing.status === input.status) {
+    if (
+      existing.status === input.status &&
+      !hasPlayableMediaSource(input.payload)
+    ) {
       return;
     }
 
@@ -336,6 +339,64 @@ function isEncryptedHistoryRecord(value: unknown): value is EncryptedHistoryReco
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function hasPlayableMediaSource(value: unknown): boolean {
+  if (typeof value === "string") {
+    return /^(https?:\/\/|blob:|data:(?:image|video)\/)/i.test(value);
+  }
+
+  if (Array.isArray(value)) {
+    return value.some(hasPlayableMediaSource);
+  }
+
+  if (!isRecord(value)) {
+    return false;
+  }
+
+  for (const key of [
+    "url",
+    "image_url",
+    "imageUrl",
+    "video_url",
+    "videoUrl",
+    "output_url",
+    "outputUrl",
+    "download_url",
+    "downloadUrl",
+    "file_url",
+    "fileUrl",
+    "media_url",
+    "mediaUrl",
+    "play_url",
+    "playUrl",
+    "result_url",
+    "resultUrl",
+    "source",
+    "src",
+  ]) {
+    const source = value[key];
+
+    if (
+      typeof source === "string" &&
+      /^(https?:\/\/|blob:|data:(?:image|video)\/)/i.test(source)
+    ) {
+      return true;
+    }
+  }
+
+  const b64Json =
+    typeof value.b64Json === "string"
+      ? value.b64Json
+      : typeof value.b64_json === "string"
+        ? value.b64_json
+        : "";
+
+  if (b64Json) {
+    return true;
+  }
+
+  return Object.values(value).some(hasPlayableMediaSource);
 }
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
