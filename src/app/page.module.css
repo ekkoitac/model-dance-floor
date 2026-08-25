@@ -235,7 +235,7 @@
 
 .referencePreview {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 72px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
   border: 1px solid #d6dde5;
@@ -244,13 +244,122 @@
   padding: 10px;
 }
 
-.referencePreview img {
+.referenceThumb {
+  position: relative;
+  width: 72px;
+  aspect-ratio: 1 / 1;
+}
+
+.referenceThumb .previewReferenceButton {
+  width: 100%;
+  min-height: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: zoom-in;
+}
+
+.referenceThumb .previewReferenceButton:focus {
+  outline: 3px solid rgba(29, 112, 108, 0.22);
+  outline-offset: 2px;
+}
+
+.referenceThumb img {
   width: 72px;
   aspect-ratio: 1 / 1;
   object-fit: cover;
   border-radius: 6px;
   border: 1px solid #d6dde5;
   background: #f4f7fa;
+}
+
+.referenceThumb .removeReferenceButton {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 1px solid #ffffff;
+  border-radius: 999px;
+  background: #b7352a;
+  color: #ffffff;
+  font-size: 1rem;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(31, 45, 61, 0.22);
+}
+
+.referenceThumb .removeReferenceButton:disabled {
+  background: #bfc8d1;
+  color: #ffffff;
+}
+
+.imagePreviewOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(12, 18, 24, 0.72);
+  padding: 28px;
+}
+
+.imagePreviewDialog {
+  position: relative;
+  max-width: min(960px, 100%);
+  max-height: 100%;
+  display: grid;
+  gap: 12px;
+}
+
+.imagePreviewDialog img {
+  max-width: 100%;
+  max-height: calc(100vh - 128px);
+  object-fit: contain;
+  border-radius: 8px;
+  background: #f4f7fa;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+
+.closePreviewButton {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  width: 34px;
+  min-height: 34px;
+  border: 1px solid #ffffff;
+  border-radius: 999px;
+  background: #17202a;
+  color: #ffffff;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.imagePreviewCaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.imagePreviewCaption strong,
+.imagePreviewCaption span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.imagePreviewCaption span {
+  flex: 0 0 auto;
+  color: #dce4ec;
 }
 
 .referencePreview div {
@@ -275,18 +384,6 @@
   color: #667584;
   font-size: 0.78rem;
   font-weight: 700;
-}
-
-.referencePreview button {
-  min-height: 34px;
-  padding: 0 12px;
-  background: #e8eef3;
-  color: #273441;
-}
-
-.referencePreview button:disabled {
-  background: #e8eef3;
-  color: #8a96a3;
 }
 
 .fieldGrid {
@@ -553,12 +650,22 @@
     grid-template-columns: 56px minmax(0, 1fr);
   }
 
-  .referencePreview img {
+  .referenceThumb,
+  .referenceThumb img {
     width: 56px;
   }
 
-  .referencePreview button {
-    grid-column: 1 / -1;
+  .imagePreviewOverlay {
+    padding: 18px;
+  }
+
+  .imagePreviewDialog img {
+    max-height: calc(100vh - 118px);
+  }
+
+  .closePreviewButton {
+    top: -10px;
+    right: -10px;
   }
 
   .historyGroupHeader,

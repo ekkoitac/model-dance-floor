@@ -36,7 +36,7 @@ type ReferenceImage = {
   size: number;
 };
 
-type VideoReferenceImage = ReferenceImage & {
+type AddedReferenceImage = ReferenceImage & {
   id: string;
 };
 
@@ -67,7 +67,7 @@ export default function Home() {
 
   const [imagePrompt, setImagePrompt] = useState("一只橘猫坐在未来感工作台旁，电影光效");
   const [imageSize, setImageSize] = useState("1024x1024");
-  const [imageReference, setImageReference] = useState<ReferenceImage | null>(null);
+  const [imageReferences, setImageReferences] = useState<AddedReferenceImage[]>([]);
   const [imageState, setImageState] = useState<LoadState>("idle");
   const [imageResult, setImageResult] = useState<ImageResult | null>(null);
   const [imageError, setImageError] = useState("");
@@ -77,11 +77,12 @@ export default function Home() {
   const [videoHeight, setVideoHeight] = useState(768);
   const [numFrames, setNumFrames] = useState(121);
   const [frameRate, setFrameRate] = useState(24);
-  const [videoReferences, setVideoReferences] = useState<VideoReferenceImage[]>([]);
+  const [videoReferences, setVideoReferences] = useState<AddedReferenceImage[]>([]);
   const [videoState, setVideoState] = useState<LoadState>("idle");
   const [videoTask, setVideoTask] = useState<VideoSubmitResult | null>(null);
   const [videoResult, setVideoResult] = useState<VideoPollResult | null>(null);
   const [videoError, setVideoError] = useState("");
+  const [previewReference, setPreviewReference] = useState<ReferenceImage | null>(null);
   const imageReferenceInputRef = useRef<HTMLInputElement>(null);
   const pollCountRef = useRef(0);
 
@@ -90,6 +91,7 @@ export default function Home() {
     : imageResult?.b64Json
       ? `data:image/png;base64,${imageResult.b64Json}`
       : "";
+  const imageReferenceUrls = imageReferences.map((reference) => reference.dataUrl);
   const videoSource = readVideoSource(videoResult) || readVideoSource(videoTask);
   const videoReferenceUrls = videoReferences.map((reference) => reference.dataUrl);
 
@@ -119,7 +121,7 @@ export default function Home() {
       const data = await postJson<ImageResult>("/api/image", {
         prompt: imagePrompt,
         size: imageSize,
-        imageUrls: imageReference ? [imageReference.dataUrl] : [],
+        imageUrls: imageReferenceUrls,
       });
       setImageResult(data);
       setImageState("success");
@@ -130,63 +132,59 @@ export default function Home() {
   }
 
   async function handleReferenceImageChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
+    const files = Array.from(event.target.files ?? []);
 
-    if (!file) {
-      setImageReference(null);
+    if (!files.length) {
       return;
     }
 
     try {
-      await setReferenceImageFromFile(file);
+      await addImageReferencesFromFiles(files);
     } catch (error) {
-      setImageReference(null);
       setImageError(toDisplayError(error));
       event.target.value = "";
     }
   }
 
   async function handleReferenceImagePaste(event: ClipboardEvent<HTMLFormElement>) {
-    const imageItem = Array.from(event.clipboardData.items).find(
+    const imageItems = Array.from(event.clipboardData.items).filter(
       (item) => item.kind === "file" && item.type.startsWith("image/"),
     );
 
-    if (!imageItem) {
+    if (!imageItems.length) {
       return;
     }
 
     event.preventDefault();
-    const file = imageItem.getAsFile();
+    const files = imageItems
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => Boolean(file));
 
-    if (!file) {
-      setImageReference(null);
+    if (!files.length) {
       setImageError("无法读取剪贴板图片。");
       return;
     }
 
     try {
-      await setReferenceImageFromFile(file, "粘贴的参考图");
+      await addImageReferencesFromFiles(files, "粘贴的参考图");
     } catch (error) {
-      setImageReference(null);
       setImageError(toDisplayError(error));
     }
   }
 
-  async function setReferenceImageFromFile(file: File, fallbackName = "参考图") {
-    if (!file.type.startsWith("image/")) {
-      throw new Error("请上传图片文件。");
-    }
-
-    if (file.size > maxReferenceImageBytes) {
-      throw new Error("参考图不能超过 10MB。");
-    }
-
-    const dataUrl = await readFileAsDataUrl(file);
-    setImageReference({
-      dataUrl,
-      name: file.name || fallbackName,
-      size: file.size,
-    });
+  async function addImageReferencesFromFiles(files: File[], fallbackName = "参考图") {
+    const references = await Promise.all(
+      files.map((file, index) =>
+        readReferenceImageFromFile(file, `${fallbackName} ${index + 1}`),
+      ),
+    );
+    setImageReferences((current) => [
+      ...current,
+      ...references.map((reference) => ({
+        ...reference,
+        id: createReferenceId(reference),
+      })),
+    ]);
     setImageError("");
 
     if (imageReferenceInputRef.current) {
@@ -194,8 +192,11 @@ export default function Home() {
     }
   }
 
-  function clearImageReference() {
-    setImageReference(null);
+  function removeImageReference(removeId: string) {
+    setImageReferences((current) =>
+      current.filter((reference) => reference.id !== removeId),
+    );
+    setPreviewReference(null);
 
     if (imageReferenceInputRef.current) {
       imageReferenceInputRef.current.value = "";
@@ -270,6 +271,7 @@ export default function Home() {
     setVideoReferences((current) =>
       current.filter((reference) => reference.id !== removeId),
     );
+    setPreviewReference(null);
   }
 
   useEffect(() => {
@@ -334,6 +336,21 @@ export default function Home() {
 
     return () => window.clearInterval(timer);
   }, [videoSource, videoState, videoTask]);
+
+  useEffect(() => {
+    if (!previewReference) {
+      return;
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setPreviewReference(null);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [previewReference]);
 
   return (
     <main className={styles.page}>
@@ -429,25 +446,52 @@ export default function Home() {
               <input
                 ref={imageReferenceInputRef}
                 type="file"
+                multiple
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handleReferenceImageChange}
               />
             </label>
-            {imageReference ? (
-              <div className={styles.referencePreview}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={imageReference.dataUrl} alt={imageReference.name} />
-                <div>
-                  <strong>{imageReference.name}</strong>
-                  <span>{formatFileSize(imageReference.size)}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={clearImageReference}
-                  disabled={imageState === "loading"}
-                >
-                  移除
-                </button>
+            <div
+              className={styles.pasteTarget}
+              role="textbox"
+              tabIndex={0}
+              aria-label="图片参考图"
+            >
+              粘贴一张或多张图片添加参考图
+            </div>
+            {imageReferences.length ? (
+              <div className={styles.referenceList}>
+                {imageReferences.map((reference, index) => (
+                  <div className={styles.referencePreview} key={reference.id}>
+                    <div className={styles.referenceThumb}>
+                      <button
+                        className={styles.previewReferenceButton}
+                        type="button"
+                        onClick={() => setPreviewReference(reference)}
+                        aria-label={`放大查看图片参考图 ${index + 1}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={reference.dataUrl} alt={`图片参考图 ${index + 1}`} />
+                      </button>
+                      <button
+                        className={styles.removeReferenceButton}
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          removeImageReference(reference.id);
+                        }}
+                        disabled={imageState === "loading"}
+                        aria-label={`删除图片参考图 ${index + 1}`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div>
+                      <strong>{reference.name}</strong>
+                      <span>{formatFileSize(reference.size)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : null}
             <button type="submit" disabled={imageState === "loading"}>
@@ -502,19 +546,33 @@ export default function Home() {
               <div className={styles.referenceList}>
                 {videoReferences.map((reference, index) => (
                   <div className={styles.referencePreview} key={reference.id}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={reference.dataUrl} alt={`视频参考图 ${index + 1}`} />
+                    <div className={styles.referenceThumb}>
+                      <button
+                        className={styles.previewReferenceButton}
+                        type="button"
+                        onClick={() => setPreviewReference(reference)}
+                        aria-label={`放大查看视频参考图 ${index + 1}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={reference.dataUrl} alt={`视频参考图 ${index + 1}`} />
+                      </button>
+                      <button
+                        className={styles.removeReferenceButton}
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          removeVideoReference(reference.id);
+                        }}
+                        disabled={videoState === "loading"}
+                        aria-label={`删除视频参考图 ${index + 1}`}
+                      >
+                        ×
+                      </button>
+                    </div>
                     <div>
                       <strong>{reference.name}</strong>
                       <span>{formatFileSize(reference.size)}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => removeVideoReference(reference.id)}
-                      disabled={videoState === "loading"}
-                    >
-                      移除
-                    </button>
                   </div>
                 ))}
               </div>
@@ -613,6 +671,35 @@ export default function Home() {
           ) : null}
         </Panel>
       </section>
+      {previewReference ? (
+        <div
+          className={styles.imagePreviewOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewReference.name}
+          onClick={() => setPreviewReference(null)}
+        >
+          <div
+            className={styles.imagePreviewDialog}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className={styles.closePreviewButton}
+              type="button"
+              onClick={() => setPreviewReference(null)}
+              aria-label="关闭图片预览"
+            >
+              ×
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={previewReference.dataUrl} alt={previewReference.name} />
+            <div className={styles.imagePreviewCaption}>
+              <strong>{previewReference.name}</strong>
+              <span>{formatFileSize(previewReference.size)}</span>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   );
 }
